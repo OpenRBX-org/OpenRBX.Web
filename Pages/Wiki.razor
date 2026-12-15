@@ -1,0 +1,74 @@
+@page "/wiki/{*Path}"
+@inject ContentClient Content
+
+<div class="wiki">
+    <nav class="panel wiki-nav" aria-label="Wiki">
+        <h2 class="panel-title">Wiki</h2>
+        <div class="panel-body">
+            @if (levels.Count > 0)
+            {
+                <WikiToc Levels="levels" Depth="0" Current="@Path" />
+            }
+        </div>
+    </nav>
+
+    @if (loaded)
+    {
+        @if (document is null)
+        {
+            <PageTitle>Not Found - OpenRBX</PageTitle>
+            <article>
+                <h1>Not Found</h1>
+                <p>There's no wiki page at this address. Start from the <a href="wiki/">wiki index</a>.</p>
+            </article>
+        }
+        else
+        {
+            <PageTitle>@(document.Title == Name ? Name : $"{document.Title} - {Name}")</PageTitle>
+            <article>
+                <Markdown Text="@document.Body" FileBase="@("docs/" + folder)" RouteBase="@("wiki/" + folder)" />
+                <p class="edit">
+                    <img src="images/icons/document-edit.png" alt="" width="20" height="20" />
+                    <a href="@(Source + file)">Edit this page</a>
+                </p>
+            </article>
+        }
+    }
+</div>
+
+@code {
+    private const string Name = "OpenRBX Wiki";
+    private const string Source = "https://github.com/OpenRBX-org/OpenRBX.Docs/blob/main/docs/";
+
+    private bool loaded;
+    private Document? document;
+    private string folder = "";
+    private string file = "";
+    private List<WikiToc.Level> levels = [];
+
+    [Parameter]
+    public string? Path { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loaded = false;
+        Path ??= "";
+
+        var slash = Path.LastIndexOf('/');
+        folder = slash < 0 ? "" : Path[..(slash + 1)];
+        file = Path.Length == folder.Length ? folder + "index.md" : Path + ".md";
+
+        var loading = new List<WikiToc.Level>();
+        var prefix = "";
+        loading.Add(new WikiToc.Level(prefix, await Content.GetToc("docs/toc.yml")));
+        foreach (var segment in folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            prefix += segment + "/";
+            loading.Add(new WikiToc.Level(prefix, await Content.GetToc($"docs/{prefix}toc.yml")));
+        }
+        levels = loading;
+
+        document = Path.Contains("..", StringComparison.Ordinal) ? null : await Content.GetDocument("docs/" + file);
+        loaded = true;
+    }
+}

@@ -1,0 +1,49 @@
+@page "/login"
+@inject SiteClient Site
+@inject NavigationManager Navigation
+
+<PageTitle>Login - OpenRBX</PageTitle>
+
+<h1>Login</h1>
+
+@if (User is not null)
+{
+    <p>You're logged in as @User.Name.</p>
+}
+else
+{
+    <form class="form" @onsubmit="Submit">
+        <label for="name">Name</label>
+        <input id="name" @bind="name" maxlength="20" autocomplete="username" required />
+        <label for="password">Password</label>
+        <input id="password" type="password" @bind="password" maxlength="128" autocomplete="current-password" required />
+        <button type="submit" class="play" disabled="@busy">Login</button>
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+        }
+    </form>
+
+    <p>No account yet? <a href="register">Sign up</a>.</p>
+}
+
+@code {
+    private string name = "";
+    private string password = "";
+    private string? error;
+    private bool busy;
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    private async Task Submit()
+    {
+        busy = true;
+        error = await Site.LogIn(name, password);
+        busy = false;
+        if (error is null)
+        {
+            Navigation.NavigateTo("forum");
+        }
+    }
+}

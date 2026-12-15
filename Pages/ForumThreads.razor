@@ -1,0 +1,85 @@
+@page "/forum/{Id:long}"
+@inject SiteClient Site
+
+@if (reply is not null)
+{
+    @if (reply.Value is null)
+    {
+        <PageTitle>Forum - OpenRBX</PageTitle>
+        <h1>Forum</h1>
+        <p role="alert">@reply.Error</p>
+        <p>Go back to the <a href="forum">forum</a>.</p>
+    }
+    else
+    {
+        var forum = reply.Value.Forum;
+        <PageTitle>@forum.Name - OpenRBX Forum</PageTitle>
+        <p class="crumbs"><a href="forum">Forum</a> &raquo; @forum.Name</p>
+        <h1>@forum.Name</h1>
+        <p>@forum.Description</p>
+
+        <div class="bar">
+            <a class="play" href="forum/@Id/new">New Thread</a>
+            <Pager Page="reply.Value.Page" Pages="reply.Value.Pages" Href="@($"forum/{Id}")" />
+        </div>
+
+        @if (reply.Value.Threads.Count == 0)
+        {
+            <p>No threads here yet.</p>
+        }
+        else
+        {
+            <table class="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">Subject</th>
+                        <th scope="col" class="wide">Author</th>
+                        <th scope="col" class="count">Replies</th>
+                        <th scope="col" class="count wide">Views</th>
+                        <th scope="col">Last Post</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var thread in reply.Value.Threads)
+                    {
+                        <tr>
+                            <th scope="row">
+                                <a class="subject" href="forum/thread/@thread.Id">@thread.Title</a>
+                                @if (thread.Pinned)
+                                {
+                                    <span class="tag">Pinned</span>
+                                }
+                                @if (thread.Locked)
+                                {
+                                    <span class="tag">Locked</span>
+                                }
+                            </th>
+                            <td class="wide">@thread.Author</td>
+                            <td class="count">@thread.Replies</td>
+                            <td class="count wide">@thread.Views</td>
+                            <td class="last">
+                                <time datetime="@Dates.Machine(thread.At)">@Dates.Minute(thread.At)</time>
+                                <span class="note">by @thread.Latest</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+}
+
+@code {
+    private Reply<ThreadPage>? reply;
+
+    [Parameter]
+    public long Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? Number { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        reply = await Site.Get<ThreadPage>($"api/forums/{Id}?page={Math.Max(Number ?? 1, 1)}");
+    }
+}

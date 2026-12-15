@@ -1,0 +1,32 @@
+<ul class="toc">
+    @foreach (var entry in Levels[Depth].Entries)
+    {
+        var route = Route(entry);
+        <li>
+            <a href="@("wiki/" + route)" aria-current="@(route == Current ? "page" : null)">@entry.Name</a>
+            @if (Depth + 1 < Levels.Count && Levels[Depth + 1].Folder == route)
+            {
+                <WikiToc Levels="Levels" Depth="Depth + 1" Current="@Current" />
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    public sealed record Level(string Folder, IReadOnlyList<TocEntry> Entries);
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Level> Levels { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public int Depth { get; set; }
+
+    [Parameter, EditorRequired]
+    public string? Current { get; set; }
+
+    private string Route(TocEntry entry)
+    {
+        var href = entry.Href.EndsWith(".md", StringComparison.Ordinal) ? entry.Href[..^".md".Length] : entry.Href;
+        return Levels[Depth].Folder + href;
+    }
+}

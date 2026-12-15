@@ -1,0 +1,75 @@
+﻿@inherits LayoutComponentBase
+@implements IDisposable
+@inject SiteClient Site
+
+<div class="page">
+    <header class="masthead">
+        <a class="logo" href=""><img src="images/logo.png" alt="" width="48" height="48" />OpenRBX</a>
+        <ul class="account">
+            @if (loaded)
+            {
+                @if (Site.User is null)
+                {
+                    <li><a href="login">Login</a></li>
+                    <li><a href="register">Sign Up</a></li>
+                }
+                else
+                {
+                    <li class="name">Hi, @Site.User.Name</li>
+                    @if (Site.User.Admin)
+                    {
+                        <li><a href="reports">Reports</a></li>
+                    }
+                    <li><button type="button" class="link" @onclick="Site.LogOut">Logout</button></li>
+                }
+            }
+        </ul>
+        <nav class="navigation" aria-label="Site">
+            <ul>
+                <li><NavLink href="" Match="NavLinkMatch.All">Home</NavLink></li>
+                <li><NavLink href="games">Games</NavLink></li>
+                <li><NavLink href="download">Download</NavLink></li>
+                <li><NavLink href="forum">Forum</NavLink></li>
+                <li><NavLink href="news">News</NavLink></li>
+                <li><NavLink href="wiki/">Wiki</NavLink></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="body">
+        @if (loaded)
+        {
+            <CascadingValue Value="Site.User">
+                @Body
+            </CascadingValue>
+        }
+    </main>
+
+    <footer class="footer">
+        <ul>
+            <li><a href="https://github.com/OpenRBX-org/OpenRBX">OpenRBX</a></li>
+            <li><a href="https://github.com/OpenRBX-org/RBXDecomp">RBXDecomp</a></li>
+            <li><a href="https://github.com/OpenRBX-org/OpenRBX/blob/main/CONTRIBUTING.md">Contributing</a></li>
+            <li><a href="https://discord.gg/2JcBQFxVPv">Discord</a></li>
+            <li><a href="privacy">Privacy Policy</a></li>
+        </ul>
+        <p>OpenRBX is free software under the GNU General Public License v3.0. It is not affiliated with Roblox Corporation.</p>
+        <p>Icons from <a href="https://github.com/KDE/oxygen-icons">Oxygen</a>, licensed under the <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU Lesser General Public License v3.0</a>.</p>
+    </footer>
+</div>
+
+@code {
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Site.Changed += StateHasChanged;
+        await Site.Load();
+        loaded = true;
+    }
+
+    public void Dispose()
+    {
+        Site.Changed -= StateHasChanged;
+    }
+}

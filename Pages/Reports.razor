@@ -1,0 +1,184 @@
+@page "/reports"
+@inject SiteClient Site
+@inject IJSRuntime Script
+
+<PageTitle>Reports - OpenRBX</PageTitle>
+
+<h1>Reports</h1>
+
+@if (User is not { Admin: true })
+{
+    <p>Only admins can see this page.</p>
+}
+else
+{
+    @if (error is not null)
+    {
+        <p role="alert">@error</p>
+    }
+
+    <h2>Abuse</h2>
+    @if (reports is not null)
+    {
+        @if (reports.Value is null)
+        {
+            <p role="alert">@reports.Error</p>
+        }
+        else if (reports.Value.Reports.Count == 0)
+        {
+            <p>Nobody has reported anything.</p>
+        }
+        else
+        {
+            <ol class="thread">
+                @foreach (var report in reports.Value.Reports)
+                {
+                    <li @key="report.Id">
+                        <div class="author">
+                            <span class="subject">@report.Name</span>
+                            @if (report.Hidden)
+                            {
+                                <span class="tag">Hidden</span>
+                            }
+                            else if (!report.Listed)
+                            {
+                                <span>No longer listed</span>
+                            }
+                        </div>
+                        <div class="message">
+                            <div class="stamp">
+                                <time datetime="@Dates.Machine(report.At)">@Dates.Minute(report.At)</time>
+                                <ul class="actions">
+                                    @if (report.Listed && !report.Hidden)
+                                    {
+                                        <li><button type="button" class="link" @onclick="() => Hide(report)">Hide server</button></li>
+                                    }
+                                    <li><button type="button" class="link" @onclick="() => Dismiss(report)">Dismiss</button></li>
+                                </ul>
+                            </div>
+                            <div class="prose">
+                                <p class="said">@report.Comment</p>
+                                @if (report.Messages.Count > 0)
+                                {
+                                    <ol class="log">
+                                        @foreach (var message in report.Messages.Reverse())
+                                        {
+                                            <li>@message</li>
+                                        }
+                                    </ol>
+                                }
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ol>
+
+            <div class="bar end">
+                <Pager Page="reports.Value.Page" Pages="reports.Value.Pages" Href="reports" />
+            </div>
+        }
+    }
+
+    <h2>Crashes</h2>
+    @if (dumps is not null)
+    {
+        @if (dumps.Value is null)
+        {
+            <p role="alert">@dumps.Error</p>
+        }
+        else if (dumps.Value.Dumps.Count == 0)
+        {
+            <p>No crash reports yet.</p>
+        }
+        else
+        {
+            <table class="grid">
+                <thead>
+                    <tr>
+                        <th scope="col">File</th>
+                        <th scope="col" class="count">Size</th>
+                        <th scope="col">Uploaded</th>
+                        <th scope="col"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var dump in dumps.Value.Dumps)
+                    {
+                        <tr @key="dump.Key">
+                            <th scope="row"><a href="api/dumps/@dump.Key" download>@dump.Name</a></th>
+                            <td class="count">@Size(dump.Size)</td>
+                            <td><time datetime="@Dates.Machine(dump.At)">@Dates.Minute(dump.At)</time></td>
+                            <td><button type="button" class="link" @onclick="() => Delete(dump)">Delete</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    }
+}
+
+@code {
+    private Reply<ReportPage>? reports;
+    private Reply<DumpList>? dumps;
+    private string? error;
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? Number { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (User is { Admin: true })
+        {
+            await Task.WhenAll(LoadReports(), LoadDumps());
+        }
+    }
+
+    private async Task LoadReports()
+    {
+        reports = await Site.Get<ReportPage>($"api/reports?page={Math.Max(Number ?? 1, 1)}");
+    }
+
+    private async Task LoadDumps()
+    {
+        dumps = await Site.Get<DumpList>("api/dumps");
+    }
+
+    private async Task Hide(Report report)
+    {
+        if (await Script.Confirm($"Take {report.Name} off the list?"))
+        {
+            await Apply(HttpMethod.Patch, $"api/servers/{report.Server}", new { hidden = true }, LoadReports);
+        }
+    }
+
+    private async Task Dismiss(Report report)
+    {
+        await Apply(HttpMethod.Delete, $"api/reports/{report.Id}", null, LoadReports);
+    }
+
+    private async Task Delete(Dump dump)
+    {
+        if (await Script.Confirm($"Delete {dump.Name}?"))
+        {
+            await Apply(HttpMethod.Delete, $"api/dumps/{dump.Key}", null, LoadDumps);
+        }
+    }
+
+    private async Task Apply(HttpMethod method, string path, object? content, Func<Task> reload)
+    {
+        var done = await Site.Send<Done>(method, path, content);
+        error = done.Error;
+        if (done.Value is not null)
+        {
+            await reload();
+        }
+    }
+
+    private static string Size(long size)
+    {
+        return size >= 1048576 ? $"{size / 1048576.0:0.0} MB" : $"{Math.Max(1, size / 1024)} KB";
+    }
+}

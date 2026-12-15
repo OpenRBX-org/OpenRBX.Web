@@ -1,0 +1,146 @@
+@page "/games"
+@inject SiteClient Site
+@inject NavigationManager Navigation
+@inject IJSRuntime Script
+
+<PageTitle>Games - OpenRBX</PageTitle>
+
+<h1>Games</h1>
+
+@if (reply is not null)
+{
+    @if (reply.Value is null)
+    {
+        <p role="alert">@reply.Error</p>
+    }
+    else if (reply.Value.Servers.Count == 0)
+    {
+        <p>Nobody's hosting right now. View the <a href="wiki/hosting/">wiki</a> for instructions on how to host a server.</p>
+    }
+    else
+    {
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+        }
+
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Server</th>
+                    <th scope="col" class="count">Players</th>
+                    <th scope="col" class="wide">Address</th>
+                    <th scope="col">Join</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var server in reply.Value.Servers)
+                {
+                    <tr @key="server.Id">
+                        <th scope="row" class="server">@server.Name</th>
+                        <td class="count">@server.Players / @server.Capacity</td>
+                        <td class="wide"><code>@server.Address:@server.Port</code></td>
+                        <td class="last">
+                            <ul class="actions">
+                                <li><button type="button" class="play small" commandfor="launcher" command="show-modal" @onclick="() => Request(server)">Play</button></li>
+                                @if (server.Web)
+                                {
+                                    <li><a href="@Browser(server)" target="_blank">Play in browser</a></li>
+                                }
+                                @if (User is { Admin: true })
+                                {
+                                    <li><button type="button" class="link" @onclick="() => Hide(server)">Hide</button></li>
+                                }
+                            </ul>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <p class="note">You need to run the desktop Player at least once before clicking Play. View the wiki for instructions on <a href="wiki/playing/joining-a-server">joining a server</a> and <a href="wiki/hosting/listing-your-server">listing your own</a>.</p>
+
+        <dialog id="launcher" class="popup" aria-label="Joining a game" @onclose="Close">
+            @if (answer is { Value: null })
+            {
+                <p role="alert">@answer.Error</p>
+            }
+            else
+            {
+                <p role="status">@(answer is null ? "Requesting a server" : Full ? "The game you requested is full. Please try again later." : "The server is ready. Joining the game...")</p>
+                @if (answer?.Value is { } ready && !Full)
+                {
+                    <p class="note">If nothing happens, <a href="download">download the Player</a> and run it once.</p>
+                    <iframe hidden src="@Desktop(ready)"></iframe>
+                }
+            }
+            <form method="dialog">
+                <button>@(answer is null ? "Cancel" : "Close")</button>
+            </form>
+        </dialog>
+    }
+}
+
+@code {
+    private Reply<ServerList>? reply;
+    private string? error;
+    private Reply<Server>? answer;
+    private int requests;
+
+    private bool Full => answer?.Value is { } server && server.Players >= server.Capacity;
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        return Load();
+    }
+
+    private async Task Load()
+    {
+        reply = await Site.Get<ServerList>("api/servers");
+    }
+
+    private async Task Request(Server server)
+    {
+        var request = ++requests;
+        answer = null;
+        var result = await Site.Get<Server>($"api/servers/{server.Id}");
+        if (request == requests)
+        {
+            answer = result;
+        }
+    }
+
+    private void Close()
+    {
+        requests++;
+        answer = null;
+    }
+
+    private string Desktop(Server server)
+    {
+        return $"openrbx-player://{new Uri(Navigation.BaseUri).Authority}/api/servers/{server.Id}/join.lua";
+    }
+
+    private string Browser(Server server)
+    {
+        var script = Navigation.ToAbsoluteUri($"api/servers/{server.Id}/join.lua?web").AbsoluteUri;
+        return $"OpenRBXPlayer?arg=-script&arg={Uri.EscapeDataString(script)}";
+    }
+
+    private async Task Hide(Server server)
+    {
+        if (!await Script.Confirm($"Take {server.Name} off the list?"))
+        {
+            return;
+        }
+        var done = await Site.Send<Done>(HttpMethod.Patch, $"api/servers/{server.Id}", new { hidden = true });
+        error = done.Error;
+        if (done.Value is not null)
+        {
+            await Load();
+        }
+    }
+}

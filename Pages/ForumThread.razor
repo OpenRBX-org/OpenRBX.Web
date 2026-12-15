@@ -1,0 +1,203 @@
+@page "/forum/thread/{Id:long}"
+@inject SiteClient Site
+@inject NavigationManager Navigation
+@inject IJSRuntime Script
+
+@if (reply is not null)
+{
+    @if (reply.Value is null)
+    {
+        <PageTitle>Forum - OpenRBX</PageTitle>
+        <h1>Forum</h1>
+        <p role="alert">@reply.Error</p>
+        <p>Go back to the <a href="forum">forum</a>.</p>
+    }
+    else
+    {
+        var thread = reply.Value.Thread;
+        <PageTitle>@thread.Title - OpenRBX Forum</PageTitle>
+        <p class="crumbs"><a href="forum">Forum</a> &raquo; <a href="forum/@thread.Forum">@thread.ForumName</a></p>
+        <h1>@thread.Title</h1>
+
+        <div class="bar">
+            <ul class="actions">
+                @if (thread.Pinned)
+                {
+                    <li class="tag">Pinned</li>
+                }
+                @if (thread.Locked)
+                {
+                    <li class="tag">Locked</li>
+                }
+                @if (User is { Moderator: true })
+                {
+                    <li><button type="button" class="link" @onclick="() => Mark(!thread.Locked, thread.Pinned)">@(thread.Locked ? "Unlock" : "Lock")</button></li>
+                    <li><button type="button" class="link" @onclick="() => Mark(thread.Locked, !thread.Pinned)">@(thread.Pinned ? "Unpin" : "Pin")</button></li>
+                    <li><button type="button" class="link" @onclick="DeleteThread">Delete thread</button></li>
+                }
+            </ul>
+            <Pager Page="reply.Value.Page" Pages="reply.Value.Pages" Href="@($"forum/thread/{Id}")" />
+        </div>
+
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+        }
+
+        <ol class="thread">
+            @foreach (var post in reply.Value.Posts)
+            {
+                <li @key="post.Id">
+                    <div class="author">
+                        <span class="subject">@post.Author</span>
+                        @if (post.Moderator)
+                        {
+                            <span class="tag">Moderator</span>
+                        }
+                        @if (post.Banned)
+                        {
+                            <span class="tag">Banned</span>
+                        }
+                        <span>Joined @Dates.Day(post.Joined)</span>
+                        <span>Posts: @post.Posts</span>
+                    </div>
+                    <div class="message">
+                        <div class="stamp">
+                            <time datetime="@Dates.Machine(post.Created)">@Dates.Minute(post.Created)</time>
+                            @if (User is { Moderator: true })
+                            {
+                                <ul class="actions">
+                                    @if (post.Id != reply.Value.First)
+                                    {
+                                        <li><button type="button" class="link" @onclick="() => DeletePost(post)">Delete</button></li>
+                                    }
+                                    @if (!post.Moderator)
+                                    {
+                                        <li><button type="button" class="link" @onclick="() => Ban(post)">@(post.Banned ? "Unban" : "Ban")</button></li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        <Markdown Text="@post.Body" FileBase="" RouteBase="" Untrusted="true" />
+                    </div>
+                </li>
+            }
+        </ol>
+
+        <div class="bar end">
+            <Pager Page="reply.Value.Page" Pages="reply.Value.Pages" Href="@($"forum/thread/{Id}")" />
+        </div>
+
+        @if (User is null)
+        {
+            <p><a href="login">Login</a> or <a href="register">sign up</a> to reply.</p>
+        }
+        else if (thread.Locked && !User.Moderator)
+        {
+            <p>This thread is locked.</p>
+        }
+        else
+        {
+            <form class="form wide" @onsubmit="Submit">
+                <label for="body">Reply</label>
+                <textarea id="body" @bind="body" maxlength="10000" required></textarea>
+                <span class="note">You can use Markdown.</span>
+                <button type="submit" class="play" disabled="@busy">Post Reply</button>
+            </form>
+        }
+    }
+}
+
+@code {
+    private Reply<PostPage>? reply;
+    private string body = "";
+    private string? error;
+    private bool busy;
+
+    [Parameter]
+    public long Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? Number { get; set; }
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    protected override Task OnParametersSetAsync()
+    {
+        return Load(Math.Max(Number ?? 1, 1));
+    }
+
+    private async Task Load(int number)
+    {
+        reply = await Site.Get<PostPage>($"api/threads/{Id}?page={number}");
+    }
+
+    private async Task Submit()
+    {
+        busy = true;
+        var sent = await Site.Send<NewPost>(HttpMethod.Post, $"api/threads/{Id}", new { body });
+        busy = false;
+        error = sent.Error;
+        if (sent.Value is null)
+        {
+            return;
+        }
+        body = "";
+        if (sent.Value.Page == reply!.Value!.Page)
+        {
+            await Load(sent.Value.Page);
+        }
+        else
+        {
+            Navigation.NavigateTo($"forum/thread/{Id}?page={sent.Value.Page}");
+        }
+    }
+
+    private async Task Mark(bool locked, bool pinned)
+    {
+        await Apply(HttpMethod.Patch, $"api/threads/{Id}", new { locked, pinned });
+    }
+
+    private async Task DeleteThread()
+    {
+        if (!await Script.Confirm("Delete this thread and everything in it?"))
+        {
+            return;
+        }
+        var forum = reply!.Value!.Thread.Forum;
+        var done = await Site.Send<Done>(HttpMethod.Delete, $"api/threads/{Id}");
+        error = done.Error;
+        if (done.Value is not null)
+        {
+            Navigation.NavigateTo($"forum/{forum}");
+        }
+    }
+
+    private async Task DeletePost(Post post)
+    {
+        if (await Script.Confirm($"Delete this post by {post.Author}?"))
+        {
+            await Apply(HttpMethod.Delete, $"api/posts/{post.Id}", null);
+        }
+    }
+
+    private async Task Ban(Post post)
+    {
+        var banned = !post.Banned;
+        if (await Script.Confirm(banned ? $"Ban {post.Author}?" : $"Unban {post.Author}?"))
+        {
+            await Apply(HttpMethod.Patch, $"api/users/{post.Author}", new { banned });
+        }
+    }
+
+    private async Task Apply(HttpMethod method, string path, object? content)
+    {
+        var done = await Site.Send<Done>(method, path, content);
+        error = done.Error;
+        if (done.Value is not null)
+        {
+            await Load(reply!.Value!.Page);
+        }
+    }
+}

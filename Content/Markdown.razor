@@ -1,0 +1,163 @@
+@using Markdig
+@using Markdig.Renderers.Html
+@using Markdig.Syntax
+@using Markdig.Syntax.Inlines
+@implements IAsyncDisposable
+@inject IJSRuntime Script
+
+<div class="prose" @ref="element">@((MarkupString)html)</div>
+
+@code {
+    private static readonly MarkdownPipeline pipeline = new MarkdownPipelineBuilder()
+        .UseAdvancedExtensions()
+        .DisableHtml()
+        .Build();
+
+    private static readonly MarkdownPipeline untrustedPipeline = new MarkdownPipelineBuilder()
+        .UseAutoLinks()
+        .UseSoftlineBreakAsHardlineBreak()
+        .DisableHtml()
+        .Build();
+
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private string html = "";
+    private bool code;
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string FileBase { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string RouteBase { get; set; } = "";
+
+    [Parameter]
+    public bool Untrusted { get; set; }
+
+    [Parameter]
+    public bool Lead { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var active = Untrusted ? untrustedPipeline : pipeline;
+        MarkdownDocument document;
+        try
+        {
+            document = Markdig.Markdown.Parse(Text, active);
+        }
+        catch (ArgumentException)
+        {
+            html = $"<pre>{System.Net.WebUtility.HtmlEncode(Text)}</pre>";
+            return;
+        }
+        if (Lead)
+        {
+            var lead = document.OfType<ParagraphBlock>().FirstOrDefault();
+            foreach (var block in document.Where(block => block != lead).ToList())
+            {
+                document.Remove(block);
+            }
+        }
+        foreach (var link in document.Descendants<LinkInline>().ToList())
+        {
+            if (!Untrusted)
+            {
+                link.Url = Resolve(link.Url ?? "", link.IsImage);
+            }
+            else if (Allowed(link.Url ?? ""))
+            {
+                link.IsImage = false;
+                link.GetAttributes().AddPropertyIfNotExist("rel", "nofollow ugc noopener");
+            }
+            else
+            {
+                link.ReplaceBy(new ContainerInline());
+            }
+        }
+        foreach (var link in document.Descendants<AutolinkInline>().ToList())
+        {
+            if (!link.IsEmail && !Allowed(link.Url))
+            {
+                link.ReplaceBy(new LiteralInline(link.Url));
+            }
+        }
+        html = document.ToHtml(active);
+        code = html.Contains("<code class=\"language-", StringComparison.Ordinal);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!code)
+        {
+            return;
+        }
+        code = false;
+        try
+        {
+            module ??= await Script.InvokeAsync<IJSObjectReference>("import", "./js/highlight.js");
+            await module.InvokeVoidAsync("highlight", element);
+        }
+        catch (JSException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null)
+        {
+            return;
+        }
+        try
+        {
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    private static bool Allowed(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https" or "mailto";
+    }
+
+    private string Resolve(string url, bool image)
+    {
+        if (url.StartsWith('#') || url.StartsWith('/'))
+        {
+            return url;
+        }
+        if (Uri.TryCreate(url, UriKind.Absolute, out _))
+        {
+            return Allowed(url) ? url : "";
+        }
+        if (url.StartsWith("./", StringComparison.Ordinal))
+        {
+            url = url[2..];
+        }
+        if (image)
+        {
+            return FileBase + url;
+        }
+
+        var fragment = "";
+        var hash = url.IndexOf('#');
+        if (hash >= 0)
+        {
+            fragment = url[hash..];
+            url = url[..hash];
+        }
+        if (url.EndsWith("index.md", StringComparison.Ordinal))
+        {
+            url = url[..^"index.md".Length];
+        }
+        else if (url.EndsWith(".md", StringComparison.Ordinal))
+        {
+            url = url[..^".md".Length];
+        }
+        return RouteBase + url + fragment;
+    }
+}

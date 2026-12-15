@@ -1,0 +1,60 @@
+@page "/forum"
+@inject SiteClient Site
+
+<PageTitle>Forum - OpenRBX</PageTitle>
+
+<h1>Forum</h1>
+
+@if (reply is not null)
+{
+    @if (reply.Value is null)
+    {
+        <p role="alert">@reply.Error</p>
+    }
+    else
+    {
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Forum</th>
+                    <th scope="col" class="count">Threads</th>
+                    <th scope="col" class="count">Posts</th>
+                    <th scope="col" class="wide">Last Post</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var forum in reply.Value.Forums)
+                {
+                    <tr>
+                        <th scope="row">
+                            <a class="subject" href="forum/@forum.Id">@forum.Name</a>
+                            <span class="note">@forum.Description</span>
+                        </th>
+                        <td class="count">@forum.Threads</td>
+                        <td class="count">@forum.Posts</td>
+                        <td class="last wide">
+                            @if (forum.Latest is null)
+                            {
+                                <span class="note">Nothing yet</span>
+                            }
+                            else
+                            {
+                                <a href="forum/thread/@forum.Latest.Id">@forum.Latest.Title</a>
+                                <span class="note">by @forum.Latest.Author, <time datetime="@Dates.Machine(forum.Latest.At)">@Dates.Minute(forum.Latest.At)</time></span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    private Reply<ForumList>? reply;
+
+    protected override async Task OnInitializedAsync()
+    {
+        reply = await Site.Get<ForumList>("api/forums");
+    }
+}

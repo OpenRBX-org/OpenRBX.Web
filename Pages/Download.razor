@@ -1,0 +1,90 @@
+@page "/download"
+@inject ReleaseClient Releases
+
+<PageTitle>Download - OpenRBX</PageTitle>
+
+<h1>Download</h1>
+
+@if (loaded)
+{
+    @if (release is null)
+    {
+        <p>Couldn't load the build list. You can still get the builds from the <a href="@ReleaseClient.Page">release page</a>.</p>
+    }
+    else
+    {
+        <p>Latest builds of the main branch, published @release.Published.ToString("d MMMM yyyy").</p>
+
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th scope="col">Platform</th>
+                    @foreach (var package in packages)
+                    {
+                        <th scope="col"><span class="package"><img src="images/icons/@(package.Icon).png" alt="" width="24" height="24" />@package.Name</span></th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var platform in platforms)
+                {
+                    <tr>
+                        <th scope="row">@platform.Name</th>
+                        @foreach (var package in packages)
+                        {
+                            var asset = Find(package.Key, platform.Key);
+                            <td>
+                                @if (asset is null)
+                                {
+                                    <span class="note">Not built</span>
+                                }
+                                else
+                                {
+                                    <a href="@asset.Url" aria-label="@package.Name for @platform.Name, @Megabytes(asset.Size) MB">@Megabytes(asset.Size) MB</a>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <p class="note">We can't ship Roblox's assets, so you'll have to copy it from a 2007 Roblox client. Please see the <a href="wiki/playing/">wiki</a> for details.</p>
+    }
+}
+
+@code {
+    private static readonly (string Key, string Name, string Icon)[] packages =
+    [
+        ("player", "Player", "preferences-desktop-gaming"),
+        ("studio", "Studio", "applications-development"),
+        ("server", "Server", "network-server"),
+    ];
+
+    private static readonly (string Key, string Name)[] platforms =
+    [
+        ("win64", "Windows (x64)"),
+        ("linux64", "Linux (x64)"),
+        ("linuxarm64", "Linux (ARM64)"),
+    ];
+
+    private bool loaded;
+    private Release? release;
+
+    protected override async Task OnInitializedAsync()
+    {
+        release = await Releases.GetContinuous();
+        loaded = true;
+    }
+
+    private ReleaseAsset? Find(string package, string platform)
+    {
+        var prefix = $"openrbx-{package}-{platform}.";
+        return release!.Assets.FirstOrDefault(asset => asset.Name.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private static string Megabytes(long size)
+    {
+        return (size / 1048576.0).ToString("0");
+    }
+}

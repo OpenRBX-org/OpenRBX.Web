@@ -1,0 +1,65 @@
+﻿@page "/"
+@inject ContentClient Content
+
+<PageTitle>OpenRBX</PageTitle>
+
+<section class="hero">
+    <h1>Roblox as it was in 2007</h1>
+    <p class="lead">OpenRBX is a modern, cross-platform source port of Roblox from December 2007</p>
+    <a class="play" href="download">Download and Play!</a>
+</section>
+
+<div class="splash">
+    <ul class="things">
+        <li>
+            <img src="images/icons/cpu.png" alt="" width="48" height="48" />
+            <h2>Modern Engine</h2>
+            <p>Featuring a brand new renderer, faster physics and Luau scripting</p>
+        </li>
+        <li>
+            <img src="images/icons/computer.png" alt="" width="48" height="48" />
+            <h2>Cross-Platform</h2>
+            <p>Runs on Windows, Linux, and your web browser (what?!)</p>
+        </li>
+        <li>
+            <img src="images/icons/network-server.png" alt="" width="48" height="48" />
+            <h2>Effortless Hosting</h2>
+            <p>Host a server for your friends, or list it on the Games page for anyone to join</p>
+        </li>
+    </ul>
+
+    <aside class="panel">
+        <h2 class="panel-title">Latest News</h2>
+        <div class="panel-body">
+            @if (news is not null)
+            {
+                @if (news.Count == 0)
+                {
+                    <p>No news yet.</p>
+                }
+                else
+                {
+                    <ul class="headlines">
+                        @foreach (var entry in news.Take(5))
+                        {
+                            <li>
+                                <a href="@NewsPost.Route(entry)">@entry.Name</a>
+                                <time datetime="@entry.Date">@Dates.Short(entry.Date)</time>
+                            </li>
+                        }
+                    </ul>
+                    <a href="news">All news</a>
+                }
+            }
+        </div>
+    </aside>
+</div>
+
+@code {
+    private IReadOnlyList<TocEntry>? news;
+
+    protected override async Task OnInitializedAsync()
+    {
+        news = await Content.GetToc("news/toc.yml");
+    }
+}

@@ -1,0 +1,53 @@
+@page "/forum/{Id:long}/new"
+@inject SiteClient Site
+@inject NavigationManager Navigation
+
+<PageTitle>New Thread - OpenRBX Forum</PageTitle>
+
+<p class="crumbs"><a href="forum/@Id">Back to the forum</a></p>
+<h1>New Thread</h1>
+
+@if (User is null)
+{
+    <p><a href="login">Login</a> or <a href="register">sign up</a> to start a thread.</p>
+}
+else
+{
+    <form class="form wide" @onsubmit="Submit">
+        <label for="title">Subject</label>
+        <input id="title" @bind="title" maxlength="100" required />
+        <label for="body">Message</label>
+        <textarea id="body" @bind="body" maxlength="10000" required></textarea>
+        <span class="note">You can use Markdown.</span>
+        <button type="submit" class="play" disabled="@busy">Post</button>
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+        }
+    </form>
+}
+
+@code {
+    private string title = "";
+    private string body = "";
+    private string? error;
+    private bool busy;
+
+    [Parameter]
+    public long Id { get; set; }
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    private async Task Submit()
+    {
+        busy = true;
+        var reply = await Site.Send<NewThread>(HttpMethod.Post, $"api/forums/{Id}", new { title, body });
+        busy = false;
+        error = reply.Error;
+        if (reply.Value is not null)
+        {
+            Navigation.NavigateTo($"forum/thread/{reply.Value.Thread}");
+        }
+    }
+}

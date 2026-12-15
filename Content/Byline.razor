@@ -1,0 +1,17 @@
+<p class="byline">
+    <img src="images/icons/view-calendar-day.png" alt="" width="20" height="20" />
+    <time datetime="@Created">@Dates.Short(Created)</time>
+    @if (Author is not null)
+    {
+        <img src="images/icons/user-identity.png" alt="" width="20" height="20" />
+        <span>@Author</span>
+    }
+</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public string? Created { get; set; }
+
+    [Parameter, EditorRequired]
+    public string? Author { get; set; }
+}

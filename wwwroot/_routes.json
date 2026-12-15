@@ -1,0 +1,5 @@
+{
+    "version": 1,
+    "include": ["/api/*", "/download", "/Error/Dmp.ashx", "/forum", "/forum/*", "/games", "/news", "/news/*", "/privacy", "/wiki/*"],
+    "exclude": []
+}

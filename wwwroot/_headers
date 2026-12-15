@@ -1,0 +1,22 @@
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+
+https://openrbx.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:deployment.openrbx.pages.dev/*
+  X-Robots-Tag: noindex
+
+/Game/Help.aspx
+  Content-Type: text/html; charset=utf-8
+
+/AbuseReport/InGameChat.aspx
+  Content-Type: text/html; charset=utf-8
+
+/Error/ReportDialog.aspx
+  Content-Type: text/html; charset=utf-8
+
+/OpenRBXPlayer*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp

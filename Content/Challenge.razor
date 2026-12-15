@@ -1,0 +1,83 @@
+@implements IAsyncDisposable
+@inject IJSRuntime Script
+
+<div @ref="element"></div>
+@if (failed)
+{
+    <p role="alert">Couldn't load the check that you're human. Reload the page to try again.</p>
+}
+
+@code {
+    private ElementReference element;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<Challenge>? self;
+    private string? widget;
+    private bool failed;
+
+    [Parameter, EditorRequired]
+    public string SiteKey { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public EventCallback<string> Solved { get; set; }
+
+    [JSInvokable]
+    public Task Receive(string token)
+    {
+        return Solved.InvokeAsync(token);
+    }
+
+    public async Task Reset()
+    {
+        if (module is null || widget is null)
+        {
+            return;
+        }
+        try
+        {
+            await module.InvokeVoidAsync("reset", widget);
+        }
+        catch (JSException)
+        {
+            failed = true;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        self?.Dispose();
+        if (module is null)
+        {
+            return;
+        }
+        try
+        {
+            if (widget is not null)
+            {
+                await module.InvokeVoidAsync("remove", widget);
+            }
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+        try
+        {
+            module = await Script.InvokeAsync<IJSObjectReference>("import", "./js/turnstile.js");
+            self = DotNetObjectReference.Create(this);
+            widget = await module.InvokeAsync<string>("render", element, SiteKey, self);
+        }
+        catch (JSException)
+        {
+            failed = true;
+            StateHasChanged();
+        }
+    }
+}

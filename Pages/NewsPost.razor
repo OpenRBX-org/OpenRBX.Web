@@ -1,0 +1,45 @@
+@page "/news/{Slug}"
+@inject ContentClient Content
+
+@if (loaded)
+{
+    @if (document is null)
+    {
+        <PageTitle>Not Found - OpenRBX</PageTitle>
+        <h1>Not Found</h1>
+        <p>There's no news post at this address. See <a href="news">all news</a>.</p>
+    }
+    else
+    {
+        <PageTitle>@document.Title - OpenRBX</PageTitle>
+        <article class="post">
+            <h1>@document.Title</h1>
+            <Byline Created="@document.Created" Author="@document.Author" />
+            @if (document.Image is not null)
+            {
+                <img class="cover" src="@("news/" + document.Image)" alt="" />
+            }
+            <Markdown Text="@document.Body" FileBase="news/" RouteBase="news/" />
+        </article>
+    }
+}
+
+@code {
+    private bool loaded;
+    private Document? document;
+
+    [Parameter]
+    public string Slug { get; set; } = "";
+
+    public static string Route(TocEntry entry)
+    {
+        return "news/" + Path.GetFileNameWithoutExtension(entry.Href);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loaded = false;
+        document = Slug.Contains('/') ? null : await Content.GetDocument($"news/{Slug}.md");
+        loaded = true;
+    }
+}

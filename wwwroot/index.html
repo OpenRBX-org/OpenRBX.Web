@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenRBX</title>
+    <meta name="description" content="OpenRBX is a source port of Roblox from December 2007." />
+    <meta property="og:site_name" content="OpenRBX" />
+    <meta property="og:title" content="OpenRBX" />
+    <meta property="og:description" content="OpenRBX is a source port of Roblox from December 2007." />
+    <meta property="og:image" content="https://openrbx.com/images/logo.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="color-scheme" content="light" />
+    <base href="/" />
+    <link rel="preload" id="webassembly" />
+    <link rel="preload" href="fonts/ComicNeue-Bold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="images/logo.png" />
+    <script type="importmap"></script>
+</head>
+
+<body>
+    <div id="app">
+        <div class="page">
+            <header class="masthead">
+                <a class="logo" href=""><img src="images/logo.png" alt="" width="48" height="48" />OpenRBX</a>
+                <ul class="account"></ul>
+                <nav class="navigation" aria-label="Site">
+                    <ul>
+                        <li><a href="">Home</a></li>
+                        <li><a href="games">Games</a></li>
+                        <li><a href="download">Download</a></li>
+                        <li><a href="forum">Forum</a></li>
+                        <li><a href="news">News</a></li>
+                        <li><a href="wiki/">Wiki</a></li>
+                    </ul>
+                </nav>
+            </header>
+
+            <main class="body"></main>
+
+            <footer class="footer">
+                <ul>
+                    <li><a href="https://github.com/OpenRBX-org/OpenRBX">OpenRBX</a></li>
+                    <li><a href="https://github.com/OpenRBX-org/RBXDecomp">RBXDecomp</a></li>
+                    <li><a href="https://github.com/OpenRBX-org/OpenRBX/blob/main/CONTRIBUTING.md">Contributing</a></li>
+                    <li><a href="https://discord.gg/2JcBQFxVPv">Discord</a></li>
+                    <li><a href="privacy">Privacy Policy</a></li>
+                </ul>
+                <p>OpenRBX is free software under the GNU General Public License v3.0. It is not affiliated with Roblox Corporation.</p>
+                <p>Icons from <a href="https://github.com/KDE/oxygen-icons">Oxygen</a>, licensed under the <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU Lesser General Public License v3.0</a>.</p>
+            </footer>
+        </div>
+    </div>
+    <script>
+        for (const link of document.querySelectorAll('.navigation a')) {
+            const path = new URL(link.href).pathname;
+            if (path === '/' ? location.pathname === '/' : (location.pathname + '/').startsWith(path)) {
+                link.classList.add('active');
+            }
+        }
+    </script>
+
+    <div id="blazor-error-ui" data-nosnippet>
+        An unhandled error has occurred.
+        <a href="." class="reload">Reload</a>
+        <button type="button" class="dismiss">Dismiss</button>
+    </div>
+    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+</body>
+
+</html>

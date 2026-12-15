@@ -1,0 +1,73 @@
+@page "/register"
+@inject SiteClient Site
+@inject NavigationManager Navigation
+
+<PageTitle>Sign Up - OpenRBX</PageTitle>
+
+<h1>Sign Up</h1>
+
+@if (User is not null)
+{
+    <p>You're logged in as @User.Name.</p>
+}
+else if (Site.Turnstile is null)
+{
+    <p>Sign ups aren't open right now.</p>
+}
+else
+{
+    <p>All it takes is a name and a password, we don't want your email.</p>
+
+    <form class="form" @onsubmit="Submit">
+        <label for="name">Name</label>
+        <input id="name" @bind="name" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" autocomplete="username" required />
+        <span class="note">3 to 20 letters, numbers or underscores.</span>
+        <label for="password">Password</label>
+        <input id="password" type="password" @bind="password" minlength="8" maxlength="128" autocomplete="new-password" required />
+        <label for="again">Password again</label>
+        <input id="again" type="password" @bind="again" minlength="8" maxlength="128" autocomplete="new-password" required />
+        <Challenge @ref="check" SiteKey="@Site.Turnstile" Solved="token => challenge = token" />
+        <button type="submit" class="play" disabled="@(busy || challenge.Length == 0)">Sign Up</button>
+        @if (error is not null)
+        {
+            <p role="alert">@error</p>
+        }
+    </form>
+
+    <p>Already have one? <a href="login">Login</a>.</p>
+}
+
+@code {
+    private Challenge? check;
+    private string name = "";
+    private string password = "";
+    private string again = "";
+    private string challenge = "";
+    private string? error;
+    private bool busy;
+
+    [CascadingParameter]
+    public Account? User { get; set; }
+
+    private async Task Submit()
+    {
+        if (password != again)
+        {
+            error = "The passwords don't match.";
+            return;
+        }
+        busy = true;
+        error = await Site.Register(name, password, challenge);
+        busy = false;
+        if (error is null)
+        {
+            Navigation.NavigateTo("forum");
+            return;
+        }
+        challenge = "";
+        if (check is not null)
+        {
+            await check.Reset();
+        }
+    }
+}

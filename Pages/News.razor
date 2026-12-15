@@ -1,0 +1,48 @@
+@page "/news"
+@inject ContentClient Content
+
+<PageTitle>News - OpenRBX</PageTitle>
+
+<h1>News</h1>
+
+@if (posts is not null)
+{
+    @if (posts.Count == 0)
+    {
+        <p>No news yet.</p>
+    }
+    else
+    {
+        <ul class="news">
+            @foreach (var (route, post) in posts)
+            {
+                <li>
+                    @if (post.Image is not null)
+                    {
+                        <a class="cover" href="@route" tabindex="-1" aria-hidden="true"><img src="@("news/" + post.Image)" alt="" /></a>
+                    }
+                    <div class="summary">
+                        <h2><a href="@route">@post.Title</a></h2>
+                        <Byline Created="@post.Created" Author="@post.Author" />
+                        <Markdown Text="@post.Body" FileBase="news/" RouteBase="news/" Lead />
+                        <a href="@route">Read more &raquo;</a>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private IReadOnlyList<(string Route, Document Post)>? posts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var entries = await Content.GetToc("news/toc.yml");
+        var documents = await Task.WhenAll(entries.Select(entry => Content.GetDocument("news/" + entry.Href)));
+        posts = entries.Zip(documents)
+            .Where(pair => pair.Second is not null)
+            .Select(pair => (NewsPost.Route(pair.First), pair.Second!))
+            .ToList();
+    }
+}

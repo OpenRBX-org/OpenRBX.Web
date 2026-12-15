@@ -1,0 +1,50 @@
+@if (Pages > 1)
+{
+    <nav class="pager" aria-label="Pages">
+        <span>Page</span>
+        @foreach (var number in Numbers())
+        {
+            @if (number == 0)
+            {
+                <span>...</span>
+            }
+            else if (number == Page)
+            {
+                <span aria-current="page">@number</span>
+            }
+            else
+            {
+                <a href="@($"{Href}?page={number}")">@number</a>
+            }
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Pages { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = "";
+
+    private IEnumerable<int> Numbers()
+    {
+        var previous = 0;
+        for (var number = 1; number <= Pages; number++)
+        {
+            if (number != 1 && number != Pages && Math.Abs(number - Page) > 2)
+            {
+                continue;
+            }
+            if (number - previous > 1)
+            {
+                yield return 0;
+            }
+            yield return number;
+            previous = number;
+        }
+    }
+}
